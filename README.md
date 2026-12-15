@@ -2,6 +2,8 @@
 
 Automatic pressure pump controller using an ESP32 (Wemos S2 Mini) with a built-in web dashboard, daily scheduling, multi-signal pressostat confirmation, hardware watchdog protection, and OTA firmware updates.
 
+![Pump Controller Web UI](docs/ui-preview.jpg)
+
 ---
 
 ## Features
