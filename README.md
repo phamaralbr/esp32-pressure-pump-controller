@@ -1,58 +1,38 @@
 # ESP32 Pressure Pump Controller
 
-Automatic pressure pump controller using an ESP32 with OTA firmware updates.
-
-When a diaphragm pump fills a pressurized container with a float valve, the pressure switch can start toggling rapidly as the float valve approaches the closed position. This causes the pump to turn on and off very quickly.
-
-This controller prevents rapid cycling by adding timing logic to the pressure switch signal, making pump operation smoother and more predictable.
-
-The ESP32 monitors a pressure switch (pressostat) and controls the pump through a MOSFET driver. The system also includes safety timeout protection and OTA firmware updates.
+Automatic pressure pump controller using an ESP32 (Wemos S2 Mini) with a built-in web dashboard, daily scheduling, multi-signal pressostat confirmation, hardware watchdog protection, and OTA firmware updates.
 
 ---
 
 ## Features
 
-- Automatic pump control based on pressure switch
-- Debounce logic for stable sensor readings
-- Safety timeout to prevent pump damage
-- Cooldown delay between pump cycles
-- OTA firmware updates over WiFi
-- Works even if WiFi is unavailable
-- Status LED indicating pump state
+- **Daily `HH:MM` Schedule**: Configure up to 10 daily refill times (e.g. `14:00`, `23:30`) synced via NTP (`BRT3` by default) and persisted in NVS flash (`Preferences`).
+- **Multi-Signal Pressostat Confirmation**: Runs a fill cycle until the pressostat hits `HIGH` for `minHighMs` a configurable number of times (`signalsRequired`, default `2`), pausing for `cooldownMs` (`3000 ms`) between checks so pressure settles.
+- **Tactile Web Dashboard**: Served directly from ESP32 flash ([ui_html.h](file:///home/pedro/Documents/esp32-pressure-pump-controller/ui_html.h)) with AMOLED Dark & Light mode toggle, live telemetry, manual fill/stop/unlock controls, and parameter tuning without reflashing.
+- **Live Browser Demo**: Open [ui/index.html](file:///home/pedro/Documents/esp32-pressure-pump-controller/ui/index.html) directly in any browser to test UI changes and simulate pressostat signals, WiFi drops, and safety timeouts before flashing.
+- **Anti-Freeze & WiFi Recovery**:
+  - Disables WiFi modem sleep (`WiFi.setSleep(false)`), auto-reconnects every 30s, and reboots if disconnected for `wifiRebootMin` (default `120` minutes).
+  - Enables the ESP32 Task Watchdog Timer (30s timeout) to recover from CPU hangs.
+- **Safe Ring-Buffer Event Log**: Stores up to 40 events in fixed memory (`SCHEDULED_FILL`, `MANUAL_FILL`, `SAFETY_TIMEOUT`, `WIFI_REBOOT`, `BOOT` with `esp_reset_reason()`).
+- **OTA Firmware Updates**: Upload firmware over WiFi via `ArduinoOTA`.
 
 ---
 
 ## Hardware
 
 - ESP32 (Tested on Wemos S2 Mini)
-- 12V diaphragm pump
-- MOSFET driver module
-- 12V power supply
-- Step-down converter (12V → 5V)
+  - `pinPressostato`: GPIO `18` (`INPUT_PULLUP`)
+  - `pinBomba`: GPIO `35` (`OUTPUT`, initialized `LOW` at boot)
+- 12V diaphragm pump + MOSFET driver module
+- 12V power supply + 12V → 5V step-down converter
 
 ---
 
-## Pump Logic
+## Developing the UI
 
-Pump **starts** when:
-
-- Pressure switch stays **LOW for at least 2 seconds**
-- Pump cooldown time has passed
-
-Pump **stops** when:
-
-- Pressure switch stays **HIGH for at least 2 seconds**
-
----
-
-## Safety Features
-
-### Safety Timeout
-
-If the pump runs longer than **240 seconds**, it is automatically stopped and the controller enters **safety lock mode**.
-
-### Cooldown
-
-The pump cannot restart for **3 seconds** after stopping.
-
----
+1. Edit [ui/index.html](file:///home/pedro/Documents/esp32-pressure-pump-controller/ui/index.html) and open it directly in your browser (it runs in **Demo Mode** automatically on `file://` or `?demo=1`).
+2. Regenerate the compressed C header [ui_html.h](file:///home/pedro/Documents/esp32-pressure-pump-controller/ui_html.h):
+   ```bash
+   python3 scripts/build_ui.py
+   ```
+3. Compile and flash [pump_controller.ino](file:///home/pedro/Documents/esp32-pressure-pump-controller/pump_controller.ino) in Arduino IDE (uses built-in ESP32 libraries only—no external libraries required).

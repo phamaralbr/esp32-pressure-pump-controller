@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PUMP-01 // BRAUN-TE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+          colors: {
+            chassis: 'var(--chassis)',
+            plate: 'var(--plate)',
+            recess: 'var(--recess)',
+            ink: 'var(--ink)',
+            line: 'var(--line)',
+            steel: 'var(--steel)',
+            contrast: 'var(--contrast)',
+            safety: '#FF4F00',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --chassis: #000000;
+      --plate: #090909;
+      --recess: #141414;
+      --ink: #EAEAE5;
+      --line: #4A4A44;
+      --steel: #8C8C85;
+      --contrast: #000000;
+      --grill: #3A3A35;
+    }
+    html.light {
+      --chassis: #E8E8E4;
+      --plate: #F2F2EE;
+      --recess: #DCDCD6;
+      --ink: #1A1A1A;
+      --line: #1A1A1A;
+      --steel: #6E6E68;
+      --contrast: #F2F2EE;
+      --grill: #B5B5AE;
+    }
+    body {
+      background-color: var(--chassis);
+      color: var(--ink);
+      font-family: 'Space Grotesk', sans-serif;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .grill {
+      background-image: radial-gradient(var(--grill) 1.25px, transparent 1.25px);
+      background-size: 6px 6px;
+    }
+    html:not(.light) input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-safety/30">
+
+  <!-- Hardware Simulator Strip -->
+  <div id="demoBar" class="hidden bg-recess text-ink border-b-2 border-line">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 bg-safety inline-block"></span>
+        <span>TEST BENCH // SIMULATOR ACTIVE</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="simSetPressostat('AUTO')" id="simPressAuto" class="px-2 py-0.5 bg-safety text-black font-bold">PRESS:AUTO</button>
+        <button onclick="simSetPressostat('LOW')" id="simPressLow" class="px-2 py-0.5 border border-line text-steel hover:text-ink">FORCE:LOW</button>
+        <button onclick="simSetPressostat('HIGH')" id="simPressHigh" class="px-2 py-0.5 border border-line text-steel hover:text-ink">FORCE:HIGH</button>
+        <button onclick="simToggleWifi()" id="simWifiBtn" class="px-2 py-0.5 border border-line text-steel hover:text-ink ml-1">DROP WIFI</button>
+        <button onclick="simTriggerTimeout()" class="px-2 py-0.5 border border-safety text-safety hover:bg-safety hover:text-black">FAULT:TIMEOUT</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto px-4 py-6">
+    <!-- Main Hardware Chassis -->
+    <div class="bg-plate border-2 border-line">
+
+      <!-- Top Instrument Header -->
+      <header class="grid grid-cols-1 md:grid-cols-12 border-b-2 border-line">
+        <div class="md:col-span-6 p-4 flex items-center justify-between gap-3 border-b-2 md:border-b-0 md:border-r-2 border-line">
+          <div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-steel">MODEL S2-MINI // REV 02</div>
+            <h1 class="text-2xl font-bold tracking-tight uppercase mt-0.5 text-ink">PUMP CONTROLLER</h1>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2.5 py-1.5 border-2 border-line bg-recess hover:border-ink font-mono text-[10px] font-bold uppercase tracking-wider text-ink transition">
+              MODE: DARK
+            </button>
+            <div class="w-10 h-9 grill border border-line hidden sm:block"></div>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 grid grid-cols-4 divide-x-2 divide-line font-mono text-[11px] uppercase bg-chassis/60">
+          <div class="p-3">
+            <div class="text-[9px] text-steel">CLK</div>
+            <div id="clockText" class="font-bold mt-1 text-ink">--:--:--</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[9px] text-steel">WIFI</div>
+            <div class="flex items-center gap-1 mt-1 font-bold text-ink">
+              <span id="wifiDot" class="w-2 h-2 bg-ink inline-block"></span>
+              <span id="wifiText">-58</span>
+            </div>
+          </div>
+          <div class="p-3">
+            <div class="text-[9px] text-steel">UPTIME</div>
+            <div id="uptimeText" class="font-bold mt-1 text-ink">0d 00h</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[9px] text-steel">RESET</div>
+            <div id="resetReasonText" class="font-bold mt-1 text-ink">POWERON</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- Left Module: Transport & Readout -->
+        <div class="lg:col-span-7 lg:border-r-2 border-b-2 lg:border-b-0 border-line flex flex-col">
+
+          <!-- OLED / LCD Status Display -->
+          <div class="p-5 bg-chassis border-b-2 border-line space-y-4">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="font-mono text-[10px] uppercase tracking-widest text-steel">SYSTEM STATE</div>
+                <div class="flex items-center gap-2.5 mt-1">
+                  <span id="stateDot" class="w-3.5 h-3.5 bg-steel inline-block"></span>
+                  <span id="stateLabel" class="font-mono text-3xl font-bold tracking-tight text-ink">IDLE</span>
+                </div>
+                <p id="stateSubtext" class="font-mono text-xs text-steel mt-1.5">WAITING FOR SCHEDULE OR MANUAL TRIGGER.</p>
+              </div>
+              <div class="text-right font-mono">
+                <div class="text-[10px] uppercase tracking-widest text-steel">PRESSOSTAT</div>
+                <div id="pressostatBadge" class="text-xs font-bold mt-1 px-2 py-0.5 border-2 border-line bg-recess text-ink">HIGH // FULL</div>
+              </div>
+            </div>
+
+            <!-- Segmented Bar & Signal LEDs -->
+            <div class="space-y-2 pt-2 border-t border-line font-mono text-xs">
+              <div class="flex justify-between uppercase">
+                <span class="text-steel">RUN TIMER</span>
+                <span id="runtimeText" class="font-bold text-ink">00:00 / 04:00</span>
+              </div>
+              <div class="w-full h-3 bg-recess border-2 border-line p-0.5">
+                <div id="runtimeBar" class="h-full bg-safety transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div class="flex items-center justify-between pt-1 uppercase">
+                <span class="text-steel">STOP SIGNALS</span>
+                <div class="flex items-center gap-2">
+                  <div id="sigDots" class="flex items-center gap-1.5"></div>
+                  <span id="sigText" class="font-bold text-ink">0 / 2</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tactile Hardware Buttons -->
+          <div class="p-4 bg-plate border-b-2 border-line flex flex-wrap items-center gap-2 font-mono text-xs uppercase font-bold">
+            <button id="btnStart" onclick="apiStartPump()" class="px-5 py-3 bg-safety hover:bg-safety/90 text-black border-2 border-safety active:translate-y-0.5 transition disabled:opacity-30">
+              ● FILL NOW
+            </button>
+            <button id="btnStop" onclick="apiStopPump()" class="px-4 py-3 bg-recess hover:bg-ink hover:text-contrast text-ink border-2 border-line active:translate-y-0.5 transition disabled:opacity-30">
+              ■ STOP
+            </button>
+            <button id="btnUnlock" onclick="apiClearLock()" class="hidden px-4 py-3 bg-ink text-contrast border-2 border-ink active:translate-y-0.5 transition">
+              UNLOCK FAULT
+            </button>
+            <button onclick="apiReboot()" class="ml-auto px-3 py-3 bg-recess hover:border-ink text-steel hover:text-ink border-2 border-line transition">
+              REBOOT
+            </button>
+          </div>
+
+          <!-- 6-Cell Parameter Matrix -->
+          <div class="p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-ink">CALIBRATION MATRIX</span>
+              <button onclick="saveSettings()" class="px-3 py-1 bg-ink text-contrast font-mono text-[11px] uppercase font-bold hover:bg-safety hover:text-black transition">SAVE NVS</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 border-t-2 border-l-2 border-line">
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>SAFETY TIMEOUT</span><span>SEC</span></div>
+                <input id="cfgMaxRun" type="number" min="15" max="600" value="240" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">Max continuous pump runtime before stopping and engaging Safety Lock.</span>
+              </label>
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>STOP SIGNALS</span><span>CNT</span></div>
+                <input id="cfgSignals" type="number" min="1" max="10" value="2" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">How many times the pressostat must hit HIGH to confirm barrel is full.</span>
+              </label>
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>COOLDOWN / SETTLE</span><span>MS</span></div>
+                <input id="cfgCooldown" type="number" min="500" max="60000" step="500" value="3000" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">Pause after stopping so pressure settles before checking next signal.</span>
+              </label>
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>MIN LOW DEBOUNCE</span><span>MS</span></div>
+                <input id="cfgMinLow" type="number" min="100" max="30000" step="100" value="2000" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">Pressostat must stay LOW this long before starting the pump.</span>
+              </label>
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>MIN HIGH DEBOUNCE</span><span>MS</span></div>
+                <input id="cfgMinHigh" type="number" min="100" max="30000" step="100" value="2000" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">Pressostat must stay HIGH this long to count as a stop signal.</span>
+              </label>
+              <label class="block p-3 border-r-2 border-b-2 border-line bg-plate hover:bg-recess/60 transition">
+                <div class="flex justify-between font-mono text-[10px] uppercase text-steel"><span>WIFI LOST REBOOT</span><span>MIN</span></div>
+                <input id="cfgWifiReboot" type="number" min="10" max="1440" value="120" class="mt-1 w-full bg-chassis px-2 py-1 font-mono text-base font-bold text-ink border border-line focus:outline-none focus:border-safety" />
+                <span class="mt-1.5 block text-[11px] text-steel leading-tight">Auto-reboots ESP32 if WiFi stays disconnected this many minutes.</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Module: Timer & Log -->
+        <div class="lg:col-span-5 flex flex-col">
+
+          <!-- Daily Timer -->
+          <div class="p-4 border-b-2 border-line space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-ink">DAILY TIMER</span>
+              <label class="inline-flex items-center gap-2 cursor-pointer font-mono text-[11px] uppercase">
+                <input type="checkbox" id="scheduleEnabled" class="sr-only peer" onchange="toggleScheduleEnabled()" checked />
+                <div class="w-8 h-4 bg-recess border-2 border-line relative peer-checked:bg-safety peer-checked:border-safety after:content-[''] after:absolute after:top-[1px] after:left-[1px] after:w-2.5 after:h-2.5 after:bg-ink peer-checked:after:bg-black after:transition-transform peer-checked:after:translate-x-3.5"></div>
+                <span class="text-ink">ON</span>
+              </label>
+            </div>
+
+            <div id="scheduleChips" class="flex flex-wrap gap-1.5 min-h-[34px] items-start"></div>
+
+            <div class="flex gap-2">
+              <input type="time" id="newTimeInput" value="14:00" class="flex-1 bg-chassis border-2 border-line px-2.5 py-1.5 font-mono text-sm font-bold text-ink focus:outline-none focus:border-safety" />
+              <button onclick="addScheduleTime()" class="px-4 py-1.5 bg-ink text-contrast font-mono text-xs font-bold uppercase hover:bg-safety hover:text-black transition">+ ADD</button>
+            </div>
+
+            <div class="flex items-center justify-between font-mono text-[10px] uppercase text-steel">
+              <span>PRESETS</span>
+              <div class="flex gap-1">
+                <button onclick="applyPreset(['23:30'])" class="px-2 py-0.5 border border-line text-ink hover:border-ink">23:30</button>
+                <button onclick="applyPreset(['14:00', '23:30'])" class="px-2 py-0.5 border border-line text-ink hover:border-ink">14:00+23:30</button>
+                <button onclick="applyPreset(['03:00', '14:00', '23:00'])" class="px-2 py-0.5 border border-line text-ink hover:border-ink">3X</button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-line flex justify-between font-mono text-[11px] uppercase">
+              <span class="text-steel">NEXT TRIGGER</span>
+              <span id="nextRunText" class="font-bold text-safety">--</span>
+            </div>
+          </div>
+
+          <!-- Telemetry Log -->
+          <div class="p-4 space-y-3 flex-1">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs font-bold uppercase tracking-wider text-ink">EVENT LOG [40]</span>
+              <button onclick="clearLogs()" class="font-mono text-[10px] uppercase underline text-steel hover:text-safety">CLEAR</button>
+            </div>
+
+            <div class="grid grid-cols-3 border-2 border-line font-mono text-[11px] uppercase font-bold text-center">
+              <button onclick="setLogFilter('ALL')" id="filterAll" class="py-1 bg-ink text-contrast border-r-2 border-line">ALL</button>
+              <button onclick="setLogFilter('FILL')" id="filterFill" class="py-1 bg-chassis text-steel hover:text-ink border-r-2 border-line">FILLS</button>
+              <button onclick="setLogFilter('SYS')" id="filterSys" class="py-1 bg-chassis text-steel hover:text-ink">RESETS</button>
+            </div>
+
+            <table class="w-full text-left border-collapse font-mono text-[11px]">
+              <tbody id="logTableBody" class="divide-y divide-line"></tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 right-4 translate-y-12 opacity-0 transition-all duration-150 px-4 py-2 bg-safety text-black border-2 border-safety font-mono text-xs font-bold uppercase pointer-events-none">SAVED</div>
+
+  <script>
+    // Theme Toggle (persisted in localStorage, defaults to AMOLED Dark)
+    function applyTheme(theme) {
+      const root = document.documentElement;
+      const btn = document.getElementById('themeToggleBtn');
+      if (theme === 'light') {
+        root.classList.add('light');
+        btn.textContent = 'MODE: LIGHT';
+      } else {
+        root.classList.remove('light');
+        btn.textContent = 'MODE: DARK';
+      }
+      localStorage.setItem('braunTheme', theme);
+    }
+
+    function toggleTheme() {
+      const isLight = document.documentElement.classList.contains('light');
+      applyTheme(isLight ? 'dark' : 'light');
+    }
+
+    applyTheme(localStorage.getItem('braunTheme') || 'dark');
+
+    let isDemoMode = window.location.protocol === 'file:' || window.location.search.includes('demo=1');
+    let inputsHydrated = false;
+    const sim = {
+      state: 'IDLE', pressostat: 'HIGH', pressOverride: 'AUTO', signalsConfirmed: 0,
+      runSeconds: 0, settleSeconds: 0, uptimeSeconds: 3 * 86400 + 14 * 3600 + 22 * 60,
+      wifiConnected: true, wifiDropSeconds: 0, rssi: -58, resetReason: 'POWERON',
+      ntpSynced: true, clock: '',
+      scheduleEnabled: true, scheduleTimes: ['14:00', '23:30'],
+      config: { maxRunSec: 240, signalsRequired: 2, cooldownMs: 3000, minLowMs: 2000, minHighMs: 2000, wifiRebootMin: 120 },
+      logs: [
+        { ts: 'Today 23:30:41', cat: 'FILL', type: 'SCHEDULED_FILL', detail: 'Completed in 41s (2/2 signals)' },
+        { ts: 'Today 14:00:36', cat: 'FILL', type: 'SCHEDULED_FILL', detail: 'Completed in 36s (2/2 signals)' },
+        { ts: 'Yesterday 23:30:52', cat: 'FILL', type: 'SCHEDULED_FILL', detail: 'Completed in 52s (2/2 signals)' },
+        { ts: '3d ago 09:12:04', cat: 'SYS', type: 'WIFI_REBOOT', detail: 'Disconnected >120m, auto-rebooted' },
+        { ts: '3d ago 09:12:00', cat: 'SYS', type: 'BOOT', detail: 'Reset reason: SW_RESET' },
+      ],
+    };
+    let logFilter = 'ALL';
+
+    async function postForm(url, obj = {}) {
+      const body = new URLSearchParams(obj).toString();
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      if (!res.ok) throw new Error('Request failed');
+      await fetchStatus();
+    }
+
+    async function fetchStatus() {
+      if (isDemoMode) return;
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const d = await res.json();
+        Object.assign(sim, d);
+        if (!inputsHydrated && d.config) {
+          document.getElementById('cfgMaxRun').value = d.config.maxRunSec;
+          document.getElementById('cfgSignals').value = d.config.signalsRequired;
+          document.getElementById('cfgCooldown').value = d.config.cooldownMs;
+          document.getElementById('cfgMinLow').value = d.config.minLowMs;
+          document.getElementById('cfgMinHigh').value = d.config.minHighMs;
+          document.getElementById('cfgWifiReboot').value = d.config.wifiRebootMin;
+          inputsHydrated = true;
+        }
+        renderSchedule();
+        renderLogs();
+        renderStatus();
+      } catch (e) {}
+    }
+
+    function showToast(msg) { const el=document.getElementById('toast'); el.textContent=msg; el.classList.remove('translate-y-12','opacity-0'); setTimeout(()=>el.classList.add('translate-y-12','opacity-0'),1800); }
+    function formatTimeMMSS(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+    function formatUptime(s) { return `${Math.floor(s/86400)}d ${String(Math.floor((s%86400)/3600)).padStart(2,'0')}h`; }
+    function addLog(cat, type, detail) { sim.logs.unshift({ ts: 'Today ' + new Date().toTimeString().slice(0,8), cat, type, detail }); if (sim.logs.length > 40) sim.logs.pop(); }
+
+    function getNextRunLabel() {
+      if (!sim.scheduleEnabled || !sim.scheduleTimes.length) return 'DISABLED';
+      const now=new Date(), nm=now.getHours()*60+now.getMinutes(), sorted=[...sim.scheduleTimes].sort();
+      for (const t of sorted) { const [h,m]=t.split(':').map(Number), tm=h*60+m; if(tm>nm) return `TODAY ${t} (${Math.floor((tm-nm)/60)}H ${(tm-nm)%60}M)`; }
+      const [h,m]=sorted[0].split(':').map(Number), d=(1440-nm)+h*60+m; return `TMRW ${sorted[0]} (${Math.floor(d/60)}H ${d%60}M)`;
+    }
+    function renderSchedule() {
+      document.getElementById('scheduleEnabled').checked = sim.scheduleEnabled;
+      const c = document.getElementById('scheduleChips'), sorted = [...sim.scheduleTimes].sort();
+      c.innerHTML = sorted.length ? sorted.map(t => `<span class="inline-flex items-center gap-1.5 px-2 py-1 bg-recess border-2 border-line font-mono text-xs font-bold text-ink ${sim.scheduleEnabled?'':'opacity-40'}">${t}<button onclick="removeScheduleTime('${t}')" class="text-steel hover:text-safety">&times;</button></span>`).join('') : `<span class="font-mono text-xs text-steel">NONE</span>`;
+      document.getElementById('nextRunText').textContent = getNextRunLabel();
+    }
+    function syncSchedule(msg) {
+      if (isDemoMode) { renderSchedule(); if (msg) showToast(msg); return; }
+      postForm('/api/schedule', { enabled: sim.scheduleEnabled ? '1' : '0', times: sim.scheduleTimes.join(',') })
+        .then(() => { if (msg) showToast(msg); })
+        .catch(() => showToast('SYNC ERROR'));
+    }
+    function addScheduleTime() { const v=document.getElementById('newTimeInput').value; if(v&&!sim.scheduleTimes.includes(v)&&sim.scheduleTimes.length<10){sim.scheduleTimes.push(v);sim.scheduleTimes.sort();syncSchedule(`ADDED ${v}`);} }
+    function removeScheduleTime(t) { sim.scheduleTimes=sim.scheduleTimes.filter(x=>x!==t); syncSchedule('REMOVED'); }
+    function applyPreset(times) { sim.scheduleTimes=[...times]; sim.scheduleEnabled=true; syncSchedule('PRESET APPLIED'); }
+    function toggleScheduleEnabled() { sim.scheduleEnabled=document.getElementById('scheduleEnabled').checked; syncSchedule(sim.scheduleEnabled?'TIMER ON':'TIMER OFF'); }
+
+    function setLogFilter(f) {
+      logFilter = f;
+      document.getElementById('filterAll').className = f==='ALL' ? 'py-1 bg-ink text-contrast border-r-2 border-line' : 'py-1 bg-chassis text-steel hover:text-ink border-r-2 border-line';
+      document.getElementById('filterFill').className = f==='FILL' ? 'py-1 bg-ink text-contrast border-r-2 border-line' : 'py-1 bg-chassis text-steel hover:text-ink border-r-2 border-line';
+      document.getElementById('filterSys').className = f==='SYS' ? 'py-1 bg-ink text-contrast' : 'py-1 bg-chassis text-steel hover:text-ink';
+      renderLogs();
+    }
+    function renderLogs() {
+      const tb = document.getElementById('logTableBody'), list = sim.logs.filter(l => logFilter==='ALL' || l.cat===logFilter);
+      tb.innerHTML = list.length ? list.map(l => `<tr><td class="py-2 pr-2 text-steel whitespace-nowrap">${l.ts}</td><td class="py-2 pr-2 font-bold text-ink whitespace-nowrap">${l.type}</td><td class="py-2 text-steel">${l.detail}</td></tr>`).join('') : `<tr><td colspan="3" class="py-4 text-center text-steel">EMPTY</td></tr>`;
+    }
+    function clearLogs() {
+      if (!isDemoMode) return postForm('/api/logs/clear').then(() => showToast('LOG CLEARED'));
+      sim.logs=[]; renderLogs(); showToast('LOG CLEARED');
+    }
+
+    function apiStartPump() {
+      if (!isDemoMode) return postForm('/api/pump/start').catch(() => showToast('ERROR'));
+      if(sim.state==='SAFETY_LOCK') return showToast('UNLOCK FAULT FIRST'); if(sim.state!=='IDLE') return; sim.state='FILLING'; sim.signalsConfirmed=0; sim.runSeconds=0; sim.settleSeconds=0; if(sim.pressOverride==='AUTO') sim.pressostat='LOW'; renderStatus();
+    }
+    function apiStopPump() {
+      if (!isDemoMode) return postForm('/api/pump/stop').catch(() => showToast('ERROR'));
+      if(sim.state==='FILLING'||sim.state==='SETTLING'){addLog('FILL','MANUAL_FILL',`Stopped manually after ${sim.runSeconds}s`);sim.state='IDLE';sim.signalsConfirmed=0;if(sim.pressOverride==='AUTO')sim.pressostat='HIGH';renderStatus();renderLogs();}
+    }
+    function apiClearLock() {
+      if (!isDemoMode) return postForm('/api/pump/unlock').then(() => showToast('UNLOCKED'));
+      sim.state='IDLE'; sim.signalsConfirmed=0; sim.runSeconds=0; addLog('SYS','BOOT','Fault unlocked'); renderStatus(); renderLogs(); showToast('UNLOCKED');
+    }
+    function apiReboot() {
+      if (!isDemoMode) return postForm('/api/reboot').then(() => showToast('REBOOTING'));
+      addLog('SYS','BOOT','Manual reboot'); sim.uptimeSeconds=0; sim.resetReason='SW_RESET'; sim.state='IDLE'; renderStatus(); renderLogs(); showToast('REBOOTING');
+    }
+    function saveSettings() {
+      const cfg = {
+        maxRunSec: Math.max(15, Number(document.getElementById('cfgMaxRun').value) || 240),
+        signalsRequired: Math.min(10, Math.max(1, Number(document.getElementById('cfgSignals').value) || 2)),
+        cooldownMs: Math.max(500, Number(document.getElementById('cfgCooldown').value) || 3000),
+        minLowMs: Math.max(100, Number(document.getElementById('cfgMinLow').value) || 2000),
+        minHighMs: Math.max(100, Number(document.getElementById('cfgMinHigh').value) || 2000),
+        wifiRebootMin: Math.max(10, Number(document.getElementById('cfgWifiReboot').value) || 120),
+      };
+      if (!isDemoMode) return postForm('/api/config', cfg).then(() => showToast('SAVED TO NVS'));
+      sim.config = cfg;
+      showToast('SAVED TO NVS'); renderStatus();
+    }
+    function simSetPressostat(m) { sim.pressOverride=m; if(m!=='AUTO') sim.pressostat=m; ['Auto','Low','High'].forEach(x=>document.getElementById('simPress'+x).className=m===x.toUpperCase()?'px-2 py-0.5 bg-safety text-black font-bold':'px-2 py-0.5 border border-line text-steel hover:text-ink'); renderStatus(); }
+    function simToggleWifi() { sim.wifiConnected=!sim.wifiConnected; sim.wifiDropSeconds=0; document.getElementById('simWifiBtn').textContent=sim.wifiConnected?'DROP WIFI':'RESTORE WIFI'; renderStatus(); }
+    function simTriggerTimeout() { sim.state='SAFETY_LOCK'; addLog('SYS','SAFETY_TIMEOUT',`Exceeded ${sim.config.maxRunSec}s`); renderStatus(); renderLogs(); }
+
+    setInterval(() => {
+      if (!isDemoMode) { fetchStatus(); return; }
+      sim.uptimeSeconds++;
+      if (!sim.wifiConnected && ++sim.wifiDropSeconds >= sim.config.wifiRebootMin*60) { addLog('SYS','WIFI_REBOOT',`Disconnected >${sim.config.wifiRebootMin}m`); sim.wifiConnected=true; sim.wifiDropSeconds=0; sim.uptimeSeconds=0; sim.resetReason='SW_RESET'; document.getElementById('simWifiBtn').textContent='DROP WIFI'; renderLogs(); }
+      if (sim.state==='FILLING') {
+        if (++sim.runSeconds >= sim.config.maxRunSec) return simTriggerTimeout();
+        if (sim.pressOverride==='AUTO') sim.pressostat = (sim.runSeconds>=6 && sim.runSeconds%8===6)?'HIGH':'LOW';
+        if (sim.pressostat==='HIGH') {
+          if (++sim.signalsConfirmed >= sim.config.signalsRequired) { addLog('FILL','MANUAL_FILL',`Completed in ${sim.runSeconds}s (${sim.signalsConfirmed}/${sim.config.signalsRequired})`); sim.state='IDLE'; renderLogs(); }
+          else { sim.state='SETTLING'; sim.settleSeconds=0; }
+        }
+      } else if (sim.state==='SETTLING' && ++sim.settleSeconds >= Math.max(1,Math.round(sim.config.cooldownMs/1000))) { sim.state='FILLING'; if(sim.pressOverride==='AUTO') sim.pressostat='LOW'; }
+      renderStatus();
+    }, 1000);
+
+    function renderStatus() {
+      document.getElementById('clockText').textContent = isDemoMode ? new Date().toTimeString().slice(0,8) : (sim.ntpSynced ? sim.clock : 'UNSYNCED');
+      document.getElementById('uptimeText').textContent = formatUptime(sim.uptimeSeconds);
+      document.getElementById('resetReasonText').textContent = sim.resetReason;
+      document.getElementById('wifiDot').className = sim.wifiConnected ? 'w-2 h-2 bg-ink inline-block' : 'w-2 h-2 bg-safety inline-block animate-pulse';
+      document.getElementById('wifiText').textContent = sim.wifiConnected ? `${sim.rssi}dBm` : `ERR(${Math.max(0,sim.config.wifiRebootMin-Math.floor(sim.wifiDropSeconds/60))}M)`;
+
+      const btnStart=document.getElementById('btnStart'), btnStop=document.getElementById('btnStop'), btnUnlock=document.getElementById('btnUnlock');
+      const dot=document.getElementById('stateDot'), lbl=document.getElementById('stateLabel'), sub=document.getElementById('stateSubtext');
+      btnUnlock.classList.add('hidden'); btnStart.disabled=false; btnStop.disabled=true;
+
+      if (sim.state==='IDLE') { dot.className='w-3.5 h-3.5 bg-steel inline-block'; lbl.textContent='IDLE'; sub.textContent='WAITING FOR SCHEDULE OR MANUAL TRIGGER.'; }
+      else if (sim.state==='FILLING') { dot.className='w-3.5 h-3.5 bg-safety inline-block animate-pulse'; lbl.textContent='FILLING'; sub.textContent='PUMP ACTIVE // MONITORING PRESSOSTAT.'; btnStart.disabled=true; btnStop.disabled=false; }
+      else if (sim.state==='SETTLING') { dot.className='w-3.5 h-3.5 bg-ink inline-block animate-pulse'; lbl.textContent='COOLDOWN'; sub.textContent=`SETTLING ${sim.settleSeconds}/${Math.max(1,Math.round(sim.config.cooldownMs/1000))}S BEFORE NEXT CHECK.`; btnStart.disabled=true; btnStop.disabled=false; }
+      else { dot.className='w-3.5 h-3.5 bg-safety inline-block'; lbl.textContent='FAULT // LOCK'; sub.textContent='MAX RUNTIME EXCEEDED. INSPECT BARREL.'; btnStart.disabled=true; btnUnlock.classList.remove('hidden'); }
+
+      const pb = document.getElementById('pressostatBadge');
+      pb.className = sim.pressostat==='HIGH' ? 'text-xs font-bold mt-1 px-2 py-0.5 border-2 border-line bg-recess text-ink' : 'text-xs font-bold mt-1 px-2 py-0.5 border-2 border-safety bg-safety text-black';
+      pb.textContent = sim.pressostat==='HIGH' ? 'HIGH // FULL' : 'LOW // OPEN';
+      document.getElementById('runtimeText').textContent = `${formatTimeMMSS(sim.runSeconds)} / ${formatTimeMMSS(sim.config.maxRunSec)}`;
+      document.getElementById('runtimeBar').style.width = `${Math.min(100,(sim.runSeconds/sim.config.maxRunSec)*100)}%`;
+
+      const req = sim.config.signalsRequired;
+      document.getElementById('sigDots').innerHTML = Array.from({length:req}, (_,i)=>`<span class="w-3 h-3 border border-line ${i<sim.signalsConfirmed?'bg-safety border-safety':'bg-recess'}"></span>`).join('');
+      document.getElementById('sigText').textContent = `${sim.signalsConfirmed} / ${req}`;
+      document.getElementById('nextRunText').textContent = getNextRunLabel();
+    }
+    if (isDemoMode) { document.getElementById('demoBar').classList.remove('hidden'); } else { fetchStatus(); }
+    renderSchedule(); renderLogs(); renderStatus();
+  </script>
+</body>
+</html>
